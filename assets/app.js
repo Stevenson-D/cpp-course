@@ -328,15 +328,28 @@
     }
 
     if (L.exercises && L.exercises.length) {
-      html += `<section class="sec"><h2><span class="idx">✎</span>练习（自己写，写完贴给我批改）</h2><div class="ex-list">`;
+      const saved = loadAnswers();
+      html += `<section class="sec"><h2><span class="idx">✎</span>练习（写在下面，点「批改」）</h2>
+        <p class="hw-note">每题下面有个输入框，写完自动保存，下次打开还在。写好后点最后的「批改我的答案」：填了 API Key 就直接批改；没填会给结构自检，并一键复制成批改请求。</p><div class="ex-list">`;
       L.exercises.forEach((ex, i) => {
+        const key = `${L.id}-${i}`;
+        const val = saved[key] || "";
         html += `<div class="ex">
           <div class="ex-head"><span class="ex-no">${i + 1}</span><h4>${esc(ex.title)}</h4><span class="ex-path">${esc(ex.path || "")}</span></div>
           <p>${fmt(ex.task)}</p>
           ${ex.hint ? `<button class="btn btn-ghost btn-sm hint-btn" type="button">看提示</button><div class="hint">${fmt(ex.hint)}</div>` : ""}
+          <textarea class="ex-ans" data-ex="${key}" rows="5" spellcheck="false" placeholder="在这里写代码或答案（Ctrl+Enter 直接批改）">${esc(val)}</textarea>
+          <div class="ex-tools"><button class="btn btn-ghost btn-sm ex-clear" type="button" data-ex="${key}">清空本题</button><span class="ex-saved">已保存</span></div>
         </div>`;
       });
-      html += `</div></section>`;
+      html += `</div>
+        <div class="grade-bar">
+          <button class="btn btn-primary" id="gradeBtn" type="button">批改我的答案</button>
+          <button class="btn btn-ghost" id="gradeCopy" type="button">复制成批改请求</button>
+          <span class="grade-hint" id="gradeHint">批改只针对本课练习；答案保存在你自己的浏览器里。</span>
+        </div>
+        <div id="gradeOut" class="grade-out"></div>
+      </section>`;
     }
 
     if (L.homework && L.homework.items && L.homework.items.length) {
@@ -366,7 +379,202 @@
 
     view.innerHTML = html;
     setCrumb(`第 ${L.id} 课`, L.title);
+    bindExercises(L);
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+  }
+
+  /* ---------------- 练习：写答案 + 批改 ---------------- */
+  const ANS_KEY = "cpp-answers-v1";
+  function loadAnswers() {
+    try { return JSON.parse(localStorage.getItem(ANS_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function storeAnswer(key, val) {
+    const all = loadAnswers();
+    if (val && val.trim()) all[key] = val; else delete all[key];
+    try { localStorage.setItem(ANS_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+
+  function bindExercises(L) {
+    view.querySelectorAll(".ex-ans").forEach((ta) => {
+      let timer = null;
+      ta.addEventListener("input", () => {
+        const tip = ta.parentElement.querySelector(".ex-saved");
+        tip.classList.remove("on");
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          storeAnswer(ta.getAttribute("data-ex"), ta.value);
+          tip.classList.add("on");
+          setTimeout(() => tip.classList.remove("on"), 1300);
+        }, 450);
+      });
+      ta.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runGrade(L); }
+      });
+    });
+    view.querySelectorAll(".ex-clear").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-ex");
+        const ta = view.querySelector(`.ex-ans[data-ex="${key}"]`);
+        if (ta) ta.value = "";
+        storeAnswer(key, "");
+      });
+    });
+    const gb = document.getElementById("gradeBtn");
+    if (gb) gb.addEventListener("click", () => runGrade(L));
+    const gc = document.getElementById("gradeCopy");
+    if (gc) gc.addEventListener("click", () => copyGradePrompt(L));
+  }
+
+  function collectAnswers(L) {
+    return (L.exercises || []).map((ex, i) => {
+      const ta = view.querySelector(`.ex-ans[data-ex="${L.id}-${i}"]`);
+      return { no: i + 1, ex, ans: ta ? ta.value.trim() : "" };
+    });
+  }
+
+  function plain(html) {
+    const d = document.createElement("div");
+    d.innerHTML = String(html || "");
+    return (d.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function runGrade(L) {
+    const out = document.getElementById("gradeOut");
+    if (!out) return;
+    const rows = collectAnswers(L);
+    if (!rows.some((r) => r.ans)) {
+      out.innerHTML = `<div class="callout warn"><span class="ico">✎</span><div>还没写答案。先在题目下面的输入框里写，再点「批改我的答案」。</div></div>`;
+      out.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    const cfg = getAiCfg();
+    if (!(cfg.key && cfg.base)) {
+      out.innerHTML = renderSelfCheck(rows);
+      out.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    out.innerHTML = `<div class="ask-empty">正在批改，一般 5–20 秒…</div>`;
+    askAiSimple(buildPrompt(L, rows)).then((txt) => {
+      out.innerHTML = `<div class="grade-card"><div class="grade-title">批改结果（DeepSeek）</div><div class="grade-body">${mdLite(txt)}</div></div>`;
+    }).catch((err) => {
+      out.innerHTML = `<div class="callout warn"><span class="ico">⚠</span><div>在线批改没成功：${esc(err.message)}<br>可以点「复制成批改请求」，把题目和答案贴给任意 AI 批改。</div></div>`;
+    });
+    out.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function selfCheck(code) {
+    const s = String(code);
+    const out = [];
+    const strip = s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    [["{", "}", "花括号"], ["(", ")", "圆括号"], ["[", "]", "方括号"]].forEach(([a, b, name]) => {
+      const na = strip.split(a).length - 1, nb = strip.split(b).length - 1;
+      if (na !== nb) out.push(`${name}不配对：${a} ${na} 个，${b} ${nb} 个`);
+    });
+    if (/[；，（）：“”【】]/.test(strip)) out.push("出现了中文标点（；，（）：“”），编译器会报错，要换成英文半角");
+    if (!/#include\s*</.test(strip) && /\b(cout|cin|endl)\b/.test(strip)) out.push("用了 cout/cin/endl，但没找到 #include <iostream>");
+    if (/\bcout\b/.test(strip) && !/using\s+namespace\s+std\s*;/.test(strip) && !/std::/.test(strip)) out.push("用了 cout，但没有 using namespace std; 也没有 std:: 前缀");
+    if (/\bmain\s*\(/.test(strip) && !/\breturn\b/.test(strip)) out.push("main 结尾没有 return 语句（应为 return 0;）");
+    if (/if\s*\(\s*[A-Za-z_][\w.\[\]]*\s*=[^=]/.test(strip)) out.push("if 条件里可能是把 == 写成了 =（赋值），检查一下");
+    if (/#include/.test(strip) && !/;/.test(strip)) out.push("整段代码里一个英文分号都没有，检查每句是否漏了 ;（中文分号不算）");
+    if (!out.length) out.push("结构上没发现问题：括号配对、标点、头文件都正常。");
+    return out;
+  }
+
+  function renderSelfCheck(rows) {
+    const items = rows.filter((r) => r.ans).map((r) => {
+      const issues = selfCheck(r.ans);
+      return `<div class="grade-item"><b>第 ${r.no} 题 · ${esc(r.ex.title)}</b>
+        <ul>${issues.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+    }).join("");
+    return `<div class="grade-card">
+      <div class="grade-title">结构自检（本机完成，不联网）</div>
+      ${items}
+      <div class="grade-foot">这一步只能查出「编译都过不了」的硬伤（括号、标点、头文件、分号），判不了逻辑对错。<br>
+        <b>要真正的批改：</b>① 点「复制成批改请求」，把题目和答案贴给任意 AI（包括我）；② 或在「AI 问答 → DeepSeek 在线」里填一次 API Key，以后点「批改我的答案」就直接出结果。</div>
+    </div>`;
+  }
+
+  function buildPrompt(L, rows) {
+    const body = rows.map((r) => {
+      const task = plain(r.ex.task);
+      return `第 ${r.no} 题（${r.ex.title}）\n题目：${task}\n学生答案：\n${r.ans || "（空）"}`;
+    }).join("\n\n");
+    return `请按考试标准批改下面这份 C++ 课程练习。\n\n课程：第 ${L.id} 课《${L.title}》\n\n${body}\n\n批改要求：\n1. 逐题判断：正确 / 部分正确 / 错误，并指出错在哪一行、为什么错；\n2. 给出修改后的完整代码或答案（写完整，不要只给片段）；\n3. 每题最后列 1 条对应的考试易错点；\n4. 每题用「得分 x/10」结尾；\n5. 全部用简体中文，总长度控制在 700 字以内。`;
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+    }
+    return Promise.resolve(fallbackCopy(txt));
+  }
+  function fallbackCopy(txt) {
+    const ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  }
+
+  function copyGradePrompt(L) {
+    const out = document.getElementById("gradeOut");
+    const rows = collectAnswers(L);
+    if (!rows.some((r) => r.ans)) {
+      out.innerHTML = `<div class="callout warn"><span class="ico">✎</span><div>还没写答案，没有可复制的内容。</div></div>`;
+      return;
+    }
+    copyText(buildPrompt(L, rows)).then(() => {
+      out.innerHTML = `<div class="callout good"><span class="ico">✓</span><div>批改请求已复制（包含题目和你的答案）。到任意 AI 对话框粘贴发送即可。<br>如果用的是本站「AI 问答」，先切到「DeepSeek 在线」并把内容粘到输入框。</div></div>`;
+    });
+  }
+
+  function mdLite(t) {
+    return String(t).split(/```/).map((p, i) => {
+      if (i % 2) {
+        const body = p.replace(/^[a-zA-Z0-9+#]*[ \t]*\n/, "");
+        return `<pre class="grade-code">${esc(body)}</pre>`;
+      }
+      return esc(p).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    }).join("");
+  }
+
+  async function askAiSimple(prompt) {
+    const cfg = getAiCfg();
+    if (!cfg.key || !cfg.base) throw new Error("还没有配置接口地址或 API Key。");
+    const base = cfg.base.replace(/\/+$/, "");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 60000);
+    try {
+      const res = await fetch(base + "/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
+        body: JSON.stringify({
+          model: cfg.model || "deepseek-chat",
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: "你是《计算机高级语言程序设计（C/C++）》课程的批改老师。按考试标准严格批改，指出具体错误行，给出可直接运行的修改版本，用简体中文。" },
+            { role: "user", content: prompt },
+          ],
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        throw new Error("HTTP " + res.status + " " + txt.slice(0, 100));
+      }
+      const data = await res.json();
+      const ans = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!ans) throw new Error("接口没有返回内容。");
+      return ans.trim();
+    } catch (e) {
+      if (e.name === "AbortError") throw new Error("请求超时（60 秒）。");
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /* ---------------- 运行指南 ---------------- */
@@ -1300,7 +1508,7 @@
   window.addEventListener("hashchange", route);
 
   /* ---------------- 版本检查 ---------------- */
-  const APP_VERSION = "1.7.1";
+  const APP_VERSION = "1.7.2";
 
   function showUpdateBar(info) {
     if (document.getElementById("updateBar")) return;
