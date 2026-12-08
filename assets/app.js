@@ -1300,7 +1300,7 @@
   window.addEventListener("hashchange", route);
 
   /* ---------------- 版本检查 ---------------- */
-  const APP_VERSION = "1.7.0";
+  const APP_VERSION = "1.7.1";
 
   function showUpdateBar(info) {
     if (document.getElementById("updateBar")) return;
