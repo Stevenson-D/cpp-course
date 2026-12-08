@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C++ 通关计划 · 从 Hello World 到期末 · by StevensonD</title>
+<meta name="author" content="StevensonD">
+<meta name="description" content="C++ 通关计划 · 面向课程与考试的系统学习站。作者：StevensonD">
+<meta name="copyright" content="© 2026 StevensonD. All rights reserved.">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <nav class="crumb" id="crumb"></nav>
+      <div class="top-right">
+        <div class="mini-progress" title="课程完成进度">
+          <span id="miniText">0 / 15</span>
+          <div class="bar"><i id="miniBar"></i></div>
+        </div>
+        <button class="icon-btn" id="themeBtn" aria-label="切换主题">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="view" class="view" tabindex="-1"></div>
+
+    <footer class="footer">
+      <span>© 2026 <b>StevensonD</b> · 本站内容与设计归 StevensonD 所有</span>
+      <span class="dot-sep">·</span>
+      <span>课程大纲与课件版权归原作者所有，本站仅作学习整理</span>
+      <span class="dot-sep">·</span>
+      <span>示例代码可直接编译运行</span>
+    </footer>
+  </main>
+</div>
+
+<script src="data/lessons-1.js"></script>
+<script src="data/lessons-2.js"></script>
+<script src="data/lessons-3.js"></script>
+<script src="data/homework.js"></script>
+<script src="data/fill.js"></script>
+<script src="data/deep.js"></script>
+<script src="data/demo.js"></script>
+<script src="data/outline.js"></script>
+<script src="data/chapters.js"></script>
+<script src="data/lessons.js"></script>
+<script src="data/extras.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
