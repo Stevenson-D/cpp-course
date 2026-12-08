@@ -133,7 +133,7 @@
         <a class="nav-item" data-nav="#/exam" href="#/exam"><span class="num">★</span><span>期末模拟卷</span></a>
         <a class="nav-item" data-nav="#/cheatsheet" href="#/cheatsheet"><span class="num">≡</span><span>考点速查表</span></a>
         <a class="nav-item" data-nav="#/about" href="#/about"><span class="num">©</span><span>关于本站</span></a>
-        <a class="nav-item" data-nav="#/changelog" href="#/changelog"><span class="num">↺</span><span>更新日志 v1.3</span></a>
+        <a class="nav-item" data-nav="#/changelog" href="#/changelog"><span class="num">↺</span><span class="nav-log-label">更新日志</span></a>
       </div>
       <div class="side-copy">© 2026 StevensonD<br><span>All rights reserved.</span></div>`;
     sidebar.innerHTML = html;
@@ -1126,18 +1126,23 @@
 
   /* ---------------- 更新日志 ---------------- */
   function renderChangelog() {
+    const list = (EXTRA.changelog || []).slice();
     let html = `<div class="tool-hero">
-      <span class="kicker">● 勘误与更新</span>
+      <span class="kicker">● 改了什么，都记在这</span>
       <h1>更新日志</h1>
-      <p>每次修正了哪些内容，都如实记在这里，方便你对照旧版本。</p>
+      <p>只记影响使用的改动：内容勘误、功能新增、体验修补。你现在看的这一版是 v${esc(APP_VERSION)}。</p>
     </div>`;
-    (EXTRA.changelog || []).forEach((v) => {
-      html += `<div class="about-card">
-        <h3>v${esc(v.ver)} <span style="font-weight:400;font-size:12px;color:var(--muted);margin-left:6px">${esc(v.date)}</span></h3>
-        <ul style="margin:8px 0 0;padding-left:20px;color:var(--text-2)">${v.items.map((t) => `<li style="margin:6px 0">${fmt(t)}</li>`).join("")}</ul>
+    list.forEach((v) => {
+      const cur = v.ver === APP_VERSION;
+      html += `<div class="about-card log${cur ? " cur" : ""}">
+        <div class="log-head">
+          <h3>v${esc(v.ver)}${cur ? `<span class="log-badge">当前版本</span>` : ""}</h3>
+          <span class="log-date">${esc(v.date)}${v.tag ? " · " + esc(v.tag) : ""}</span>
+        </div>
+        <ul class="log-list">${(v.items || []).map((t) => `<li>${fmt(t)}</li>`).join("")}</ul>
       </div>`;
     });
-    html += `<div class="callout tip"><span class="ico">💡</span><div>如果发现新的勘误，把页码或题号发我，我会更新到这里并重新打包。</div></div>`;
+    html += `<div class="callout tip"><span class="ico">💡</span><div>发现讲错的地方、或者哪道题答案不对，把课号或题号发我，我改完会记在这里。</div></div>`;
     view.innerHTML = html;
     setCrumb("更新日志");
   }
@@ -1508,7 +1513,7 @@
   window.addEventListener("hashchange", route);
 
   /* ---------------- 版本检查 ---------------- */
-  const APP_VERSION = "1.7.2";
+  const APP_VERSION = "1.7.3";
 
   function showUpdateBar(info) {
     if (document.getElementById("updateBar")) return;
@@ -1541,6 +1546,8 @@
   document.documentElement.setAttribute("data-theme", store.theme || "light");
   renderSidebar();
   paintProgress();
+  const logLabel = document.querySelector(".nav-log-label");
+  if (logLabel) logLabel.textContent = "更新日志 v" + APP_VERSION;
   route();
   checkUpdate();
 })();
