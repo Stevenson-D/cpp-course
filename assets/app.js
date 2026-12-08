@@ -1311,7 +1311,11 @@
       <button type="button" class="btn btn-primary btn-sm" id="updateReload">立即刷新</button>
       <button type="button" class="btn btn-ghost btn-sm" id="updateLater">稍后</button>`;
     document.body.appendChild(bar);
-    document.getElementById("updateReload").addEventListener("click", () => location.reload());
+    document.getElementById("updateReload").addEventListener("click", () => {
+      const u = new URL(location.href);
+      u.searchParams.set("t", Date.now());
+      location.replace(u.toString());
+    });
     document.getElementById("updateLater").addEventListener("click", () => bar.remove());
   }
 
@@ -1325,6 +1329,7 @@
     } catch (e) { /* 离线时忽略 */ }
   }
   /* ---------------- 启动 ---------------- */
+  if (location.search) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} }
   document.documentElement.setAttribute("data-theme", store.theme || "light");
   renderSidebar();
   paintProgress();
