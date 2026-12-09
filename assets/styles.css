@@ -704,3 +704,62 @@ td code { font-family: var(--mono); font-size: 12.4px; color: var(--accent); bac
 .log-date { font-size: 12.5px; color: var(--muted); }
 .log-list { margin: 10px 0 0; padding-left: 20px; color: var(--text-2); }
 .log-list li { margin: 7px 0; font-size: 14px; line-height: 1.75; }
+
+/* ---------- 使用统计 ---------- */
+.stat-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px; margin: 18px 0 22px;
+}
+.stat-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+}
+.stat-card b { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.stat-card span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.stat-panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 14px;
+}
+.stat-panel h3 { margin: 0 0 12px; font-size: 15px; }
+.stat-bars { display: flex; flex-direction: column; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: minmax(120px, 210px) 1fr 46px; gap: 10px; align-items: center; }
+.bar-label { font-size: 12.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 9px; background: var(--bg-soft); border-radius: 99px; overflow: hidden; }
+.bar-track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .5s ease; }
+.bar-num { font-size: 12.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.stat-loading { font-size: 13px; color: var(--muted); padding: 6px 0; }
+.stat-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.stat-stamp { font-size: 12px; color: var(--muted); }
+
+/* ---------- 留言板 ---------- */
+.board-form {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 16px;
+}
+.board-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.board-row label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted); flex: 1 1 200px; }
+.board-form input, .board-form select, .board-form textarea {
+  width: 100%; font: inherit; font-size: 14px; color: var(--text);
+  background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 11px; outline: none;
+}
+.board-form input:focus, .board-form select:focus, .board-form textarea:focus { border-color: var(--accent); background: var(--panel); }
+.board-text-label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.board-form textarea { resize: vertical; line-height: 1.65; }
+.board-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.board-hint { font-size: 12px; color: var(--muted); }
+.board-list { display: flex; flex-direction: column; gap: 12px; }
+.board-item { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.board-head { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; flex-wrap: wrap; }
+.board-head b { font-size: 13.5px; }
+.board-tag { font-size: 11.5px; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 8px; }
+.board-date { font-size: 12px; color: var(--muted); margin-left: auto; }
+.board-text { font-size: 14px; color: var(--text-2); line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+.board-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; }
+.board-reply { color: var(--ok); }
+.board-link { color: var(--accent); text-decoration: none; }
+.board-link:hover { text-decoration: underline; }
+.board-empty { font-size: 13px; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 18px; text-align: center; }
+.board-alt { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+@media print { .stat-grid, .stat-panel, .board-form, .board-list, .stat-actions { display: none !important; } }

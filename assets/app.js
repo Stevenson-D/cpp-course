@@ -361,7 +361,7 @@
         html += `<tr><td>${esc(h.no)}</td><td>${esc(h.type)}</td><td title="${esc(h.hint || "")}">${fmt(h.title)}${h.hint ? `<div style="font-size:12px;color:var(--muted);margin-top:3px">提示：${fmt(h.hint)}</div>` : ""}</td><td class="lv">${stars}</td></tr>`;
       });
       html += `</tbody></table></div>
-        <div class="callout tip"><span class="ico">💡</span><div>习题集按章编排，\`第 X 章\` 对应本课。做完把答案发我，我按考试标准批改；错题我帮你归类到「易错点」。</div></div>
+        <div class="callout tip"><span class="ico">💡</span><div>习题集按章编排，\`第 X 章\` 对应本课。做完可直接在下方输入框作答并批改；做错的题会归入错题本，便于集中复习。</div></div>
       </section>`;
     }
 
@@ -490,7 +490,7 @@
       <div class="grade-title">结构自检（本机完成，不联网）</div>
       ${items}
       <div class="grade-foot">这一步只能查出「编译都过不了」的硬伤（括号、标点、头文件、分号），判不了逻辑对错。<br>
-        <b>要真正的批改：</b>① 点「复制成批改请求」，把题目和答案贴给任意 AI（包括我）；② 或在「AI 问答 → DeepSeek 在线」里填一次 API Key，以后点「批改我的答案」就直接出结果。</div>
+        <b>要真正的批改：</b>① 点「复制成批改请求」，把题目和答案贴给任意 AI 工具；② 或在「AI 问答 → DeepSeek 在线」里填一次 API Key，以后点「批改我的答案」就直接出结果。</div>
     </div>`;
   }
 
@@ -970,7 +970,12 @@
       <input type="file" id="importFile" accept=".json" style="display:none">
       <button class="btn btn-ghost" id="resetBtn" type="button" style="color:var(--danger)">重置全部进度</button>
     </div>
-    <div class="callout tip"><span class="ico">💡</span><div>导出的 JSON 含完成标记、错题和成绩，换浏览器后导入即可接着学。</div></div>`;
+    <div class="callout tip"><span class="ico">💡</span><div>导出的 JSON 含完成标记、错题和成绩，换浏览器后导入即可接着学。</div></div>
+    <div class="about-card" style="margin-top:18px">
+      <h3>🔒 关于匿名统计</h3>
+      <p>本站只统计「打开次数、各课阅读量」这类汇总数字，不记录 IP、不记录设备型号、不记录你看了哪一行。</p>
+      <p>不想参与：<button class="link-btn" id="statToggle" type="button">${STAT.on() ? "关闭本站统计" : "重新开启统计"}</button></p>
+    </div>`;
 
     setCrumb("学习记录");
 
@@ -1063,7 +1068,7 @@
     view.innerHTML = `<div class="tool-hero">
       <span class="kicker">● 关于本站</span>
       <h1>C++ 通关计划</h1>
-      <p>一个为「计算机高级语言程序设计（C/C++）」课程准备的离线学习站。当前版本 <b>v1.7</b>（2026-12-08）。</p>
+      <p>一个为「计算机高级语言程序设计（C/C++）」课程准备的离线学习站。当前版本 <b>v${APP_VERSION}</b>（2026-12-09）。</p>
     </div>
 
     <div class="about-card">
@@ -1142,10 +1147,366 @@
         <ul class="log-list">${(v.items || []).map((t) => `<li>${fmt(t)}</li>`).join("")}</ul>
       </div>`;
     });
-    html += `<div class="callout tip"><span class="ico">💡</span><div>发现讲错的地方、或者哪道题答案不对，把课号或题号发我，我改完会记在这里。</div></div>`;
+    html += `<div class="callout tip"><span class="ico">💡</span><div>发现内容有误或答案不对，把课号与题号写清楚告诉作者，确认后会反映在更新记录中。</div></div>`;
     view.innerHTML = html;
     setCrumb("更新日志");
   }
+
+  /* ---------------- 使用统计（匿名计数，不含任何个人信息） ---------------- */
+  const STAT = {
+    ns: "stevensond-cpp",
+    api: "https://abacus.jasoncameron.dev",
+    offKey: "cpp-stats-off",
+    on() { try { return localStorage.getItem(this.offKey) !== "1"; } catch (e) { return true; } },
+    set(on) { try { localStorage.setItem(this.offKey, on ? "0" : "1"); } catch (e) {} }
+  };
+  const statCache = {};
+
+  async function statHit(key) {
+    if (!STAT.on() || navigator.onLine === false) return null;
+    try {
+      const r = await fetch(`${STAT.api}/hit/${STAT.ns}/${encodeURIComponent(key)}`, { cache: "no-store" });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (d && typeof d.value === "number") { statCache[key] = d.value; return d.value; }
+    } catch (e) { /* 离线或服务不可用，静默忽略 */ }
+    return null;
+  }
+
+  async function statGet(key) {
+    if (key in statCache) return statCache[key];
+    try {
+      const r = await fetch(`${STAT.api}/get/${STAT.ns}/${encodeURIComponent(key)}`, { cache: "no-store" });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (d && typeof d.value === "number") { statCache[key] = d.value; return d.value; }
+    } catch (e) { /* 静默 */ }
+    return null;
+  }
+
+  const PAGE_STAT = {
+    "#/": "p-home", "#/run": "p-run", "#/errors": "p-errors", "#/quiz": "p-quiz",
+    "#/exam": "p-exam", "#/cheatsheet": "p-cheatsheet", "#/about": "p-about",
+    "#/changelog": "p-changelog", "#/ask": "p-ask", "#/records": "p-records",
+    "#/search": "p-search"
+  };
+
+  function trackPage(h) {
+    let key = PAGE_STAT[h];
+    const m = h.match(/^#\/lesson\/(\d+)/);
+    if (m) key = "p-lesson" + String(m[1]).padStart(2, "0");
+    if (!key) return;
+    try {
+      if (sessionStorage.getItem("cpp-seen-" + key)) return;
+      sessionStorage.setItem("cpp-seen-" + key, "1");
+    } catch (e) {}
+    statHit(key);
+  }
+
+  function trackVisit() {
+    if (!STAT.on()) return;
+    let today = "";
+    const now = new Date();
+    today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    let last = "";
+    try { last = localStorage.getItem("cpp-last-visit") || ""; } catch (e) {}
+    if (last !== today) {
+      try { localStorage.setItem("cpp-last-visit", today); } catch (e) {}
+      statHit("visits");
+    }
+    let dev = "";
+    try { dev = localStorage.getItem("cpp-device") || ""; } catch (e) {}
+    if (dev !== "1") {
+      try { localStorage.setItem("cpp-device", "1"); } catch (e) {}
+      statHit("devices");
+    }
+  }
+
+  function statBar(label, value, max, extra) {
+    const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
+    return `<div class="bar-row">
+      <span class="bar-label">${label}</span>
+      <span class="bar-track"><i style="width:${pct}%"></i></span>
+      <span class="bar-num">${value === null ? "—" : value}${extra || ""}</span>
+    </div>`;
+  }
+
+  async function loadStats() {
+    const grid = document.getElementById("statGrid");
+    const barsBox = document.getElementById("statBars");
+    const toolBox = document.getElementById("toolBars");
+    if (!grid) return;
+    grid.innerHTML = `<div class="stat-loading">正在读取汇总数据…</div>`;
+    const ids = COURSE.lessons.map((l) => l.id);
+    const [visits, devices, tools, ...lessonVals] = await Promise.all([
+      statGet("visits"),
+      statGet("devices"),
+      Promise.all(["p-quiz", "p-exam", "p-ask", "p-board", "p-search"].map((k) => statGet(k))),
+      ...ids.map((id) => statGet("p-lesson" + String(id).padStart(2, "0")))
+    ]);
+    const known = lessonVals.filter((v) => typeof v === "number");
+    const totalRead = known.reduce((a, b) => a + b, 0);
+    const covered = known.filter((v) => v > 0).length;
+    if (!grid) return;
+    grid.innerHTML = `
+      <div class="stat-card"><b>${visits === null ? "—" : visits}</b><span>打开次数（每台设备每天记 1 次）</span></div>
+      <div class="stat-card"><b>${devices === null ? "—" : devices}</b><span>独立设备</span></div>
+      <div class="stat-card"><b>${totalRead}</b><span>课程阅读总量</span></div>
+      <div class="stat-card"><b>${covered} / ${ids.length}</b><span>有阅读的课次</span></div>`;
+    if (!barsBox) return;
+    const max = Math.max(1, ...known);
+    const rows = ids.map((id, i) => {
+      const L = COURSE.lessons.find((x) => x.id === id) || { title: "" };
+      const v = typeof lessonVals[i] === "number" ? lessonVals[i] : null;
+      return { label: `第 ${id} 课 · ${L.title}`, v: v === null ? 0 : v };
+    });
+    const maxAll = Math.max(1, ...rows.map((r) => r.v));
+    barsBox.innerHTML = rows.map((r) => statBar(esc(r.label), r.v, maxAll)).join("");
+    if (toolBox) {
+      const names = ["阶段自测", "期末模拟卷", "AI 问答", "留言板", "全局搜索"];
+      const maxTool = Math.max(1, ...tools.filter((x) => typeof x === "number"));
+      toolBox.innerHTML = names.map((n, i) => statBar(n, typeof tools[i] === "number" ? tools[i] : 0, maxTool)).join("");
+    }
+    const stamp = document.getElementById("statStamp");
+    if (stamp) stamp.textContent = "更新于 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  }
+
+  function renderStats() {
+    view.innerHTML = `<div class="tool-hero">
+      <span class="kicker">● 匿名汇总</span>
+      <h1>使用统计</h1>
+      <p>这里只有「打开次数」这类数字：不记录 IP、不记录设备型号、不记录你看了哪一行。关掉统计后本站不再产生新的统计请求。</p>
+    </div>
+    <div class="stat-grid" id="statGrid"><div class="stat-loading">正在读取汇总数据…</div></div>
+    <div class="stat-panel">
+      <h3>各课阅读量</h3>
+      <div class="stat-bars" id="statBars"><div class="stat-loading">正在读取…</div></div>
+    </div>
+    <div class="stat-panel">
+      <h3>功能使用</h3>
+      <div class="stat-bars" id="toolBars"></div>
+    </div>
+    <div class="stat-actions">
+      <button class="btn btn-primary btn-sm" id="statRefresh" type="button">刷新数据</button>
+      <button class="btn btn-ghost btn-sm" id="statToggle" type="button">${STAT.on() ? "关闭本站统计" : "重新开启统计"}</button>
+      <span class="stat-stamp" id="statStamp"></span>
+    </div>
+    <div class="callout tip"><span class="ico">💡</span><div>数字偏小是正常的：站点刚上线，且只有每天第一次打开才计数。想看得更细的图表，可以把它接到自己的统计后台，替换 <code>STAT.api</code> 即可。</div></div>`;
+    setCrumb("使用统计");
+    loadStats();
+  }
+
+  /* ---------------- 留言板（公开留言，作者可查看与回复） ---------------- */
+  const BOARD = {
+    repo: "Stevenson-D/cpp-course",
+    mark: "[留言]",
+    cacheKey: "cpp-board-cache",
+    ttl: 60 * 1000
+  };
+
+  function boardIssueUrl(name, lesson, text) {
+    const title = BOARD.mark + " " + (name || "匿名同学") + (lesson ? " · 第 " + lesson + " 课" : "");
+    const body = [
+      "**昵称**：" + (name || "匿名同学"),
+      "**相关课次**：" + (lesson ? "第 " + lesson + " 课" : "无"),
+      "**时间**：" + new Date().toLocaleString("zh-CN", { hour12: false }),
+      "",
+      "---",
+      "",
+      text
+    ].join("\n");
+    return `https://github.com/${BOARD.repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  }
+
+  async function sendAnon(name, lesson, text, btn, tip) {
+    const key = CFG.boardAccessKey;
+    if (!key) return;
+    const cool = Number(localStorage.getItem("cpp-board-cool") || 0);
+    if (cool && Date.now() - cool < 60000) {
+      if (tip) tip.textContent = "刚发过一条，等一分钟再发。";
+      return;
+    }
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "正在发送…";
+    try {
+      const res = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          access_key: key,
+          subject: "[C++ 通关计划] " + (name || "匿名同学") + (lesson ? " · 第 " + lesson + " 课" : ""),
+          from_name: "C++ 通关计划留言板",
+          "昵称": name || "匿名同学",
+          "相关课次": lesson ? "第 " + lesson + " 课" : "无",
+          "留言": text,
+          botcheck: ""
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && String(data.success) === "true") {
+        localStorage.setItem("cpp-board-cool", String(Date.now()));
+        if (tip) tip.textContent = "已发送，作者会在上线后看到。谢谢！";
+        const t = document.getElementById("boardText");
+        if (t) t.value = "";
+      } else {
+        throw new Error(data.message || "服务暂不可用");
+      }
+    } catch (err) {
+      if (tip) tip.textContent = "发送失败（" + err.message + "），可以改用「复制留言」。";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  function boardPlain(name, lesson, text) {
+    return ["【留言】" + (name || "匿名同学"), lesson ? "相关课次：第 " + lesson + " 课" : "相关课次：无", "", text].join("\n");
+  }
+
+  function readBoardCache() {
+    try {
+      const raw = localStorage.getItem(BOARD.cacheKey);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || !o.at || Date.now() - o.at > BOARD.ttl) return null;
+      return o.items;
+    } catch (e) { return null; }
+  }
+
+  function writeBoardCache(items) {
+    try { localStorage.setItem(BOARD.cacheKey, JSON.stringify({ at: Date.now(), items })); } catch (e) {}
+  }
+
+  function parseBoardIssue(it) {
+    const body = String(it.body || "");
+    const nameM = body.match(/\*\*昵称\*\*[：:]\s*(.+)/);
+    const lesM = body.match(/\*\*相关课次\*\*[：:]\s*(.+)/);
+    let text = body;
+    const cut = body.lastIndexOf("---");
+    if (cut >= 0) text = body.slice(cut + 3);
+    const reply = it.comments > 0 ? `<span class="board-reply">作者已回复 ${it.comments} 条</span>` : "";
+    return {
+      name: (nameM ? nameM[1] : "匿名同学").trim().slice(0, 24),
+      lesson: lesM ? lesM[1].trim() : "",
+      text: text.trim(),
+      date: (it.created_at || "").slice(0, 10),
+      url: it.html_url || "",
+      reply
+    };
+  }
+
+  function paintBoardList(items, note) {
+    const box = document.getElementById("boardList");
+    if (!box) return;
+    if (note) { box.innerHTML = `<div class="board-empty">${note}</div>`; return; }
+    if (!items.length) {
+      box.innerHTML = `<div class="board-empty">还没有留言。第一条可以是你。</div>`;
+      return;
+    }
+    box.innerHTML = items.map((m) => `<div class="board-item">
+        <div class="board-head"><b>${esc(m.name)}</b>${m.lesson ? `<span class="board-tag">${esc(m.lesson)}</span>` : ""}<span class="board-date">${esc(m.date)}</span></div>
+        <div class="board-text">${fmt(m.text)}</div>
+        <div class="board-foot">${m.reply}<a class="board-link" href="${attr(m.url)}" target="_blank" rel="noopener">在原帖查看</a></div>
+      </div>`).join("");
+  }
+
+  async function loadBoard(force) {
+    const cached = force ? null : readBoardCache();
+    if (cached) { paintBoardList(cached); return; }
+    paintBoardList([], "正在读取留言…");
+    try {
+      const res = await fetch(`https://api.github.com/repos/${BOARD.repo}/issues?state=all&per_page=60&sort=created&direction=desc`, { cache: "no-store" });
+      if (res.status === 403 || res.status === 429) {
+        paintBoardList([], "读取太频繁了，被 GitHub 暂时限流，过几分钟再刷新。");
+        return;
+      }
+      if (!res.ok) {
+        paintBoardList([], "暂时读不到留言（可能没联网）。可以先点下面的按钮去发一条。");
+        return;
+      }
+      const arr = await res.json();
+      const items = (Array.isArray(arr) ? arr : [])
+        .filter((it) => !it.pull_request && String(it.title || "").startsWith(BOARD.mark))
+        .map(parseBoardIssue);
+      writeBoardCache(items);
+      paintBoardList(items);
+    } catch (e) {
+      paintBoardList([], "暂时读不到留言（可能没联网）。可以先点下面的按钮去发一条。");
+    }
+  }
+
+  function renderBoard() {
+    const opts = COURSE.lessons.map((l) => `<option value="${l.id}">第 ${l.id} 课 · ${esc(l.title)}</option>`).join("");
+    view.innerHTML = `<div class="tool-hero">
+      <span class="kicker">● 留言板</span>
+      <h1>留言板</h1>
+      <p>有讲错的地方、想加的内容、或者只是想打个招呼，都可以留在这里。留言公开可见，作者会逐条查看。</p>
+    </div>
+    <div class="board-form">
+      <div class="board-row">
+        <label>昵称<input id="boardName" type="text" maxlength="20" placeholder="匿名同学"></label>
+        <label>相关课次<select id="boardLesson"><option value="">不指定</option>${opts}</select></label>
+      </div>
+      <label class="board-text-label">想说的话<textarea id="boardText" maxlength="600" rows="5" placeholder="例如：第 8 课指针和数组那段，能不能再补一个例子？"></textarea></label>
+      <div class="board-actions">
+        ${CFG.boardAccessKey
+          ? '<button class="btn btn-primary" id="boardAnon" type="button">匿名发送</button>'
+          : '<button class="btn btn-primary" id="boardCopy" type="button">复制留言</button>'}
+        ${CFG.boardAccessKey ? '<button class="btn btn-ghost" id="boardCopy" type="button">复制留言</button>' : ""}
+        <span class="board-hint">${CFG.boardAccessKey
+          ? "匿名发送不用注册、不用登录，只有作者能看到；想公开讨论可以走下面的 GitHub 入口。"
+          : "复制这段文字发给作者即可。"}</span>
+      </div>
+      <div class="board-alt">想在公开列表里留一条（所有人可见）？<button class="link-btn" id="boardGo" type="button">用 GitHub 账号发布</button></div>
+    </div>
+    <div class="board-list" id="boardList"><div class="board-empty">正在读取留言…</div></div>
+    <div class="stat-actions">
+      <button class="btn btn-ghost btn-sm" id="boardRefresh" type="button">刷新留言</button>
+    </div>`;
+    setCrumb("留言板");
+    loadBoard(false);
+  }
+
+  view.addEventListener("click", (e) => {
+    if (e.target.closest("#statRefresh")) { loadStats(); return; }
+    if (e.target.closest("#statToggle")) {
+      const next = !STAT.on();
+      STAT.set(next);
+      e.target.textContent = next ? "关闭本站统计" : "重新开启统计";
+      if (next) { trackVisit(); loadStats(); }
+      return;
+    }
+    if (e.target.closest("#boardRefresh")) { loadBoard(true); return; }
+    if (e.target.closest("#boardAnon")) {
+      const nameEl = document.getElementById("boardName");
+      const lesEl = document.getElementById("boardLesson");
+      const txtEl = document.getElementById("boardText");
+      const txt = txtEl ? txtEl.value.trim() : "";
+      const tip = document.querySelector(".board-hint");
+      if (!txt) { if (tip) tip.textContent = "先写点内容再发。"; return; }
+      sendAnon(nameEl ? nameEl.value : "", lesEl ? lesEl.value : "", txt, e.target.closest("#boardAnon"), tip);
+      return;
+    }
+    if (e.target.closest("#boardGo") || e.target.closest("#boardCopy")) {
+      const nameEl = document.getElementById("boardName");
+      const lesEl = document.getElementById("boardLesson");
+      const txtEl = document.getElementById("boardText");
+      const name = nameEl ? nameEl.value : "";
+      const les = lesEl ? lesEl.value : "";
+      const txt = txtEl ? txtEl.value.trim() : "";
+      const tip = document.querySelector(".board-hint");
+      if (!txt) { if (tip) tip.textContent = "先写点内容再发。"; return; }
+      if (e.target.closest("#boardGo")) {
+        window.open(boardIssueUrl(name, les, txt), "_blank", "noopener");
+        if (tip) tip.textContent = "已在新标签页打开 GitHub，登录后点提交即可。";
+      } else {
+        copyText(boardPlain(name, les, txt));
+        if (tip) tip.textContent = "已复制，粘贴到班级群或发给作者都行。";
+      }
+      return;
+    }
+  });
 
   /* ---------------- AI 问答 ---------------- */
   let askIndex = null;
@@ -1394,6 +1755,7 @@
   function route() {
     stopExamTimer();
     const h = location.hash || "#/";
+    trackPage(h);
     const m = h.match(/^#\/lesson\/(\d+)/);
     if (m) renderLesson(Number(m[1]));
     else if (h === "#/run") renderRun();
@@ -1403,6 +1765,12 @@
     else if (h === "#/cheatsheet") renderCheatsheet();
     else if (h === "#/about") renderAbout();
     else if (h === "#/changelog") renderChangelog();
+    else if (h.indexOf("#/stats") === 0) {
+      const km = h.match(/[?&]k=([^&]+)/);
+      const k = km ? decodeURIComponent(km[1]) : "";
+      if (k && k === STAT_KEY) renderStats();
+      else { history.replaceState(null, "", "#/"); renderHome(); }
+    }
     else if (h === "#/ask") renderAsk();
     else if (h === "#/records") renderRecords();
     else if (h === "#/search") renderSearch();
@@ -1513,7 +1881,9 @@
   window.addEventListener("hashchange", route);
 
   /* ---------------- 版本检查 ---------------- */
-  const APP_VERSION = "1.7.3";
+  const APP_VERSION = "1.8.0";
+  const CFG = window.SITE_CONFIG || {};
+  const STAT_KEY = String(CFG.statsKey || "sd-stats-2026");
 
   function showUpdateBar(info) {
     if (document.getElementById("updateBar")) return;
@@ -1549,6 +1919,7 @@
   const logLabel = document.querySelector(".nav-log-label");
   if (logLabel) logLabel.textContent = "更新日志 v" + APP_VERSION;
   route();
+  trackVisit();
   checkUpdate();
 })();
 
