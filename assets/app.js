@@ -123,17 +123,24 @@
     });
 
     html += `<div class="nav-group">
-        <div class="nav-label"><span class="swatch" style="background:#64748b"></span>学习工具</div>
+        <div class="nav-label"><span class="swatch" style="background:#f59e0b"></span>练习与检测</div>
+        <a class="nav-item" data-nav="#/quiz" href="#/quiz"><span class="num">?</span><span>阶段自测</span><span class="nav-badge">${EXTRA.quiz.length}</span></a>
+        <a class="nav-item" data-nav="#/exam" href="#/exam"><span class="num">★</span><span>期末模拟卷</span><span class="nav-badge">${EXTRA.exam.reduce((n, p) => n + p.items.length, 0)}</span></a>
+        <a class="nav-item" data-nav="#/cheatsheet" href="#/cheatsheet"><span class="num">≡</span><span>考点速查表</span></a>
+        <a class="nav-item" data-nav="#/errors" href="#/errors"><span class="num">!</span><span>报错对照表</span><span class="nav-badge">${EXTRA.errors.compile.length + EXTRA.errors.runtime.length}</span></a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label"><span class="swatch" style="background:#14b8a6"></span>学习辅助</div>
         <a class="nav-item" data-nav="#/run" href="#/run"><span class="num">▶</span><span>怎么运行代码</span></a>
+        <a class="nav-item" data-nav="#/search" href="#/search"><span class="num">⌕</span><span>全局搜索</span></a>
         <a class="nav-item" data-nav="#/ask" href="#/ask"><span class="num">AI</span><span>AI 问答</span></a>
         <a class="nav-item" data-nav="#/records" href="#/records"><span class="num">✓</span><span>学习记录</span></a>
-        <a class="nav-item" data-nav="#/search" href="#/search"><span class="num">⌕</span><span>全局搜索</span></a>
-        <a class="nav-item" data-nav="#/errors" href="#/errors"><span class="num">!</span><span>报错对照表</span></a>
-        <a class="nav-item" data-nav="#/quiz" href="#/quiz"><span class="num">?</span><span>阶段自测 ${EXTRA.quiz.length} 题</span></a>
-        <a class="nav-item" data-nav="#/exam" href="#/exam"><span class="num">★</span><span>期末模拟卷</span></a>
-        <a class="nav-item" data-nav="#/cheatsheet" href="#/cheatsheet"><span class="num">≡</span><span>考点速查表</span></a>
-        <a class="nav-item" data-nav="#/about" href="#/about"><span class="num">©</span><span>关于本站</span></a>
-        <a class="nav-item" data-nav="#/changelog" href="#/changelog"><span class="num">↺</span><span class="nav-log-label">更新日志</span></a>
+      </div>
+      <div class="nav-group nav-group-meta">
+        <div class="nav-label">站点</div>
+        <a class="nav-item" data-nav="#/refs" href="#/refs"><span>参考文献</span></a>
+        <a class="nav-item" data-nav="#/changelog" href="#/changelog"><span class="nav-log-label">更新日志</span></a>
+        <a class="nav-item" data-nav="#/about" href="#/about"><span>关于本站</span></a>
       </div>
       <div class="side-copy">© 2026 StevensonD<br><span>All rights reserved.</span></div>`;
     sidebar.innerHTML = html;
@@ -1079,7 +1086,7 @@
 
     <div class="about-card">
       <h3>🧭 内容依据</h3>
-      <p>章节结构依据课程大纲（第 1~6 章）整理；练习题参考配套习题集。</p>
+      <p>章节结构依据课程大纲（第 1~6 章）整理；练习题参考配套习题集。完整的出处、文档与第三方服务清单见 <a class="board-link" href="#/refs">参考文献与应用网址</a>。</p>
       <p>示例代码与题目答案均经过实际运行核对。</p>
     </div>
 
@@ -1130,6 +1137,33 @@
   }
 
   /* ---------------- 更新日志 ---------------- */
+  function renderRefs() {
+    const groups = window.REFS || [];
+    view.innerHTML = `<div class="tool-hero">
+      <span class="kicker">● 出处与链接</span>
+      <h1>参考文献与应用网址</h1>
+      <p>这里写的每个结论都能追到出处：课程与教材是内容依据，官方文档是语法查证来源，第三方服务是站点真正调用的接口。以后新增任何外部资料或服务，都会登记到这一页。</p>
+    </div>
+    ${groups.map((g) => `<div class="about-card">
+      <h3>${esc(g.title)}</h3>
+      ${g.note ? `<p class="ref-note">${fmt(g.note)}</p>` : ""}
+      <ul class="ref-list">${(g.items || []).map((it) => `<li>
+        <div class="ref-name">${esc(it.name)}</div>
+        <div class="ref-meta">${esc(it.meta)}</div>
+        <div class="ref-use"><b>用在哪：</b>${esc(it.use)}</div>
+        ${it.url
+          ? `<a class="ref-url" href="${attr(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>`
+          : `<span class="ref-url is-none">课程内部资料，无公开链接</span>`}
+      </li>`).join("")}</ul>
+    </div>`).join("")}
+    <div class="about-card">
+      <h3>📌 登记规则</h3>
+      <p>本站每引入一份新的外部资料、教程、图片，或者任何一个第三方接口、统计、表单服务，都会在上面的表格里补一条：写清名称、出处或版本、用在哪、链接。</p>
+      <p>如果发现某条链接失效、或某处引用没有标注来源，请告诉作者，会尽快补正。</p>
+    </div>`;
+    setCrumb("参考文献");
+  }
+
   function renderChangelog() {
     const list = (EXTRA.changelog || []).slice();
     let html = `<div class="tool-hero">
@@ -1764,6 +1798,7 @@
     else if (h === "#/exam") renderExam();
     else if (h === "#/cheatsheet") renderCheatsheet();
     else if (h === "#/about") renderAbout();
+    else if (h === "#/refs") renderRefs();
     else if (h === "#/changelog") renderChangelog();
     else if (h.indexOf("#/stats") === 0) {
       const km = h.match(/[?&]k=([^&]+)/);
@@ -1881,7 +1916,7 @@
   window.addEventListener("hashchange", route);
 
   /* ---------------- 版本检查 ---------------- */
-  const APP_VERSION = "1.8.0";
+  const APP_VERSION = "1.8.1";
   const CFG = window.SITE_CONFIG || {};
   const STAT_KEY = String(CFG.statsKey || "sd-stats-2026");
 
